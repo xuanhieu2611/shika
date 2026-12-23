@@ -75,6 +75,9 @@ The screen rules are original code. Herdr's Apache-2.0 implementation informed t
 | Codex | Live-screen chrome and explicit terminal title signals | No app-server or lifecycle hook integration is installed. |
 | Cursor CLI | Live status row and the `→` composer prompt | Cursor CLI 2026.10 paints a one- or two-cell braille spinner plus a short status word (`Thinking`, `Summarizing`, `Working`, or a tool verb such as `Reading`) immediately above a `→` prompt. `▄` and `▀` bars frame that prompt, and an empty prompt shows `ctrl+c to stop` while processing. A `>` quote is transcript text, not the prompt. Terminal-title status is off unless the user enables it. Do not assume editor hooks have identical CLI coverage. |
 | Pi | Session-local lifecycle extension, with screen fallback and visible blockers | The bridge does not universally observe dialogs from other extensions. |
+| Antigravity CLI | Its own OSC 7501 status reports; the screen is not classified | Needs `agy` 1.4.0 or later. Without reports the signal is Unknown and only the quiet fallback applies. |
+
+Antigravity CLI prints `ESC ] 7501 ; state=<idle, working, blocked, done, error>[:kind=...][:title=...][:msg=...] BEL` when its state changes (recorded from 1.6.3 on 2026-12-23). It does so only for a terminal that answers a support query, so core sets `AGY_CLI_OSC7501=on` for that agent PTY and no other. The engine drops sequences it does not know, so `StatusReader` reads them from the same bytes, keeps only the state and whether it is a sign-in, and never stores `title` or `msg`. Idle, done and error are all Idle. Every launch reports `blocked:kind=auth` for the moment its saved sign-in loads. That is Unknown until the first other report, so starting or resuming never shows Asking or notifies; a sign-in needed later does.
 
 Source precedence in the app:
 
@@ -236,6 +239,7 @@ Search by symbol rather than historical line numbers:
 | [`shika-core/src/activity.rs`](../crates/shika-core/src/activity.rs) | `ActivityBridge`, `read_report`, `activity_sink`: optional launch wiring, validation, and cleanup |
 | [`shika-core/src/pi-activity.ts`](../crates/shika-core/src/pi-activity.ts) | Pi event/version handling and atomic metadata writer |
 | [`shika-core/src/lib.rs`](../crates/shika-core/src/lib.rs), [`session.rs`](../crates/shika-core/src/session.rs) | `Core::session_activity`, Pi launch wiring, and session-store bridge ownership |
+| [`shika-terminal/src/status.rs`](../crates/shika-terminal/src/status.rs), [`shika/src/activity/mod.rs`](../crates/shika/src/activity/mod.rs) | `StatusReader`, `ScreenWatch::reported`: Antigravity CLI's OSC 7501 reports and how they become signals |
 | [`shika-terminal/src/engine.rs`](../crates/shika-terminal/src/engine.rs), [`terminal.rs`](../crates/shika-terminal/src/terminal.rs) | `live_text_lines`: read-only text independent of display offset |
 | [`shika/src/appearance/shika_chrome.rs`](../crates/shika/src/appearance/shika_chrome.rs) | Asking light/dark/glass tokens restored from the archived design/demo |
 

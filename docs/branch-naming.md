@@ -135,9 +135,17 @@ These are **private files, not a public API**. They were found by inspecting rea
 - One `<timestamp>_<session-id>.jsonl` per session. The name is a line like `{"type":"session_info","name":"Opacity and blur"}`.
 - Shika reads the newest `.jsonl` (by modified time) that has a `session_info` name, and takes the last one.
 
+### Antigravity CLI
+
+- Database: `~/.gemini/antigravity-cli/conversation_summaries.db`, table `conversation_summaries`. Checked with Antigravity CLI 1.6.3 on 2026-12-23.
+- `title` is empty until `agy` names the conversation. `preview` holds the raw prompt until then, so Shika does not read it. `workspace_uris` is a JSON list of percent-encoded `file://` URIs, and one must equal the worktree. A row with a `parent_conversation_id` is a subagent and is skipped.
+- `agy` skips naming a conversation that opens with only a greeting or a single word, so the prompt name stays.
+- The database is in WAL mode and the WAL disappears when the last `agy` exits. A read-only connection cannot open it then, so without a `-wal` file Shika reads it as immutable.
+- The conversation itself is `conversations/<id>.db`. Shika uses only whether it exists and its creation time.
+
 ### Paths
 
-The CLIs record the resolved working directory, so under `/tmp` they record `/private/tmp/...`. `cwd_forms` tries the worktree path as Shika has it and its canonical form. Codex matches `threads.cwd` against those forms. Pi encodes each form into its session folder name.
+The CLIs record the resolved working directory, so under `/tmp` they record `/private/tmp/...`. `cwd_forms` tries the worktree path as Shika has it and its canonical form. Antigravity CLI records the path as launched, symlink included. Codex matches `threads.cwd` against those forms. Pi encodes each form into its session folder name.
 
 ## Guarantees
 

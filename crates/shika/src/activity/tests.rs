@@ -72,6 +72,74 @@ fn cached_screen_matches_repeated_scans_through_idle_confirmation_and_title_chan
 }
 
 #[test]
+fn antigravity_reports_drive_the_turn_and_its_startup_sign_in_does_not() {
+    let terminal = Terminal::new(shika_terminal::TerminalOptions::default(), SilentPty);
+    let mut watch = ScreenWatch::default();
+    let start = Instant::now();
+    let mut activity = Activity::new(start);
+    let mut notified = vec![];
+    for (ms, report, signal, status) in [
+        (0, "", Signal::Unknown, Status::Waiting),
+        (100, "blocked:kind=auth", Signal::Unknown, Status::Waiting),
+        (1_000, "idle", Signal::Idle, Status::Waiting),
+        (5_000, "working", Signal::Working, Status::Working),
+        (
+            6_000,
+            "blocked:kind=permission",
+            Signal::Blocked,
+            Status::Asking,
+        ),
+        (7_000, "working", Signal::Working, Status::Working),
+        // A sign-in in the middle of a turn does need the author.
+        (8_000, "blocked:kind=auth", Signal::Blocked, Status::Asking),
+        (
+            9_000,
+            "working:app=antigravity",
+            Signal::Working,
+            Status::Working,
+        ),
+        // Silent for a long time: still the same turn.
+        (90_000, "", Signal::Working, Status::Working),
+        (91_000, "done:msg=b2s=", Signal::Idle, Status::Working),
+        (91_600, "", Signal::Idle, Status::Ready),
+        (99_000, "idle", Signal::Idle, Status::Ready),
+    ] {
+        if !report.is_empty() {
+            terminal.feed(format!("\x1b]7501;state={report}\x07").as_bytes());
+        }
+        let (seen, _) = watch.sample(&terminal, "antigravity");
+        assert_eq!(seen, signal, "{ms}");
+        let submission = (ms >= 5_000).then_some(at(start, 5_000));
+        let transition = activity.advance(seen, submission, None, at(start, ms), false);
+        assert_eq!(activity.status, status, "{ms}");
+        if transition.notify {
+            notified.push(ms);
+        }
+    }
+    assert_eq!(activity.turn_started, Some(at(start, 5_000)));
+    // Once per turn, at the first blocker.
+    assert_eq!(notified, [6_000]);
+}
+
+#[test]
+fn an_antigravity_draft_is_not_output_evidence() {
+    let start = Instant::now();
+    let rule = "─".repeat(20);
+    let screen = |draft: &str| {
+        ["reply", &rule, draft, &rule, "? for shortcuts    auto"]
+            .map(String::from)
+            .to_vec()
+    };
+    let mut evidence = OutputEvidence::default();
+    evidence.observe("antigravity", &screen(">"), None, None, start);
+    let typed = at(start, 100);
+    assert_eq!(
+        evidence.observe("antigravity", &screen("> fix it"), Some(typed), None, typed),
+        None
+    );
+}
+
+#[test]
 fn unchanged_screen_still_consumes_output_watermark() {
     let start = Instant::now();
     let mut evidence = OutputEvidence::default();

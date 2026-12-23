@@ -140,7 +140,7 @@ The first prompt line names the branch (`session_rename_from_prompt`), and a sec
 
 `LaunchOptions { prompt, started_by, base, control }`, with `Default` meaning the plain New flow.
 
-- `prompt` is passed to the CLI as its single positional argument after the preset's flags. All four CLIs accept one. `session::check_prompt` refuses a prompt that is empty or whitespace, starts with `-` (the CLI would read a flag), or contains a NUL byte, with `Error::InvalidPrompt`, before anything is created. Core does not rename the branch from the prompt; the caller does that, because no typed submission exists for the app to observe.
+- `prompt` is passed to the CLI as its single positional argument after the preset's flags. Antigravity CLI takes it as the value of `--prompt-interactive` instead (`agents::prompt_flag`). `session::check_prompt` refuses a prompt that is empty or whitespace, starts with `-` (the CLI would read a flag), or contains a NUL byte, with `Error::InvalidPrompt`, before anything is created. Core does not rename the branch from the prompt; the caller does that, because no typed submission exists for the app to observe.
 - `started_by` records the owning Lead's session id. Core stores it and does not enforce limits; the 4-worker limit lives in the app's control server.
 - `base` is the per-launch base described above.
 - `control: Option<WorkerEnv>` is set only for a worker a Lead starts. `WorkerEnv { socket, token, bin_dir }` gives that worker's **agent PTY** (never its shell tabs) `SHIKA_SOCKET`, its own `SHIKA_TOKEN`, and `bin_dir` first on `PATH`, so it can run `shika report`. The app maps the token to the worker and accepts only `report` and `help` from it. `None`, as for every card the author creates, means no `SHIKA_*` variables.

@@ -203,7 +203,11 @@ fn arrows_skip_a_closed_terminal_and_wrap() {
     assert_eq!(step_choice(&choices, 1, true, true), 0);
     assert_eq!(step_choice(&choices, 0, false, false), 2);
     assert_eq!(step_choice(&choices, 0, false, true), 1);
-    let lead = PickerMode::Lead.choices(vec![preset("claude"), preset("codex")]);
+    let lead = PickerMode::Lead.choices(vec![
+        preset("claude"),
+        preset("codex"),
+        preset("antigravity"),
+    ]);
     assert_eq!(step_choice(&lead, 1, true, false), 0);
 }
 

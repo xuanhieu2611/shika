@@ -15,8 +15,12 @@ pub(super) enum PickerMode {
 }
 
 impl PickerMode {
+    /// Every Lead is a chat, so a CLI without a shipped chat (Antigravity CLI)
+    /// is offered for tasks only.
     pub(super) fn choices(self, mut agents: Vec<CliPreset>) -> Vec<CliPreset> {
-        if self != Self::Lead {
+        if self == Self::Lead {
+            agents.retain(|preset| shika_core::lead_chat_supported(&preset.id));
+        } else {
             agents.push(shika_core::terminal_choice());
         }
         agents

@@ -12,6 +12,7 @@ use std::time::Instant;
 use parking_lot::MutexGuard;
 
 use crate::engine::Engine;
+use crate::status::{ProgramStatus, StatusReader};
 use crate::theme::Palette;
 use crate::types::{
     CellSide, InputSource, Modes, SelectionKind, Snapshot, TerminalSize, ViewportPoint,
@@ -68,6 +69,8 @@ impl Notices {
 pub struct LiveScreen {
     pub lines: Vec<String>,
     pub title: Option<String>,
+    /// The program's own last status report, if it ever sent one.
+    pub status: Option<ProgramStatus>,
 }
 
 type Waker = Arc<dyn Fn() + Send + Sync>;
@@ -86,6 +89,8 @@ struct Shared {
     sync_pending: AtomicBool,
     notices: Mutex<Notices>,
     title: Mutex<Option<String>>,
+    /// Reads and holds the program's status. Locked only under the engine lock.
+    status: Mutex<(StatusReader, Option<ProgramStatus>)>,
     waker: Mutex<Option<Waker>>,
 }
 
@@ -113,6 +118,7 @@ impl Terminal {
                 sync_pending: AtomicBool::new(false),
                 notices: Mutex::new(Notices::default()),
                 title: Mutex::new(None),
+                status: Mutex::default(),
                 waker: Mutex::new(None),
             }),
         }
@@ -131,7 +137,15 @@ impl Terminal {
         if let Some(title) = &output.title {
             *lock(&self.shared.title) = title.clone();
         }
-        if changed || output.title.is_some() {
+        let reported = {
+            let mut status = lock(&self.shared.status);
+            let report = status.0.advance(bytes);
+            if report.is_some() {
+                status.1 = report;
+            }
+            report.is_some()
+        };
+        if changed || output.title.is_some() || reported {
             self.shared.live_revision.fetch_add(1, Ordering::Release);
         }
         // Hand the lock straight to a waiting UI thread so a flood cannot
@@ -260,6 +274,7 @@ impl Terminal {
         Some(LiveScreen {
             lines: engine.live_text_lines(),
             title: self.title(),
+            status: lock(&self.shared.status).1,
         })
     }
 
@@ -493,6 +508,32 @@ mod tests {
             6
         );
         assert!(term.sample_live_screen(&mut revision).is_none());
+    }
+
+    #[test]
+    fn a_status_report_is_sampled_at_once_even_inside_a_synchronized_update() {
+        let (term, _) = terminal();
+        let mut revision = None;
+        let status = term.sample_live_screen(&mut revision).unwrap().status;
+        assert_eq!(status, None);
+        term.feed(b"\x1b[?2026h");
+        term.sample_live_screen(&mut revision);
+        term.feed(b"text\x1b]7501;state=working\x07");
+        let screen = term.sample_live_screen(&mut revision).unwrap();
+        assert_eq!(screen.lines[0], "");
+        assert_eq!(
+            screen.status.map(|status| status.state),
+            Some(crate::ProgramState::Working)
+        );
+        assert!(term.sample_live_screen(&mut revision).is_none());
+        // Later output keeps the last report.
+        term.feed(b"\x1b[?2026l");
+        assert!(
+            term.sample_live_screen(&mut revision)
+                .unwrap()
+                .status
+                .is_some()
+        );
     }
 
     #[test]

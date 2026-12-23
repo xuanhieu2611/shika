@@ -1028,7 +1028,7 @@ mod tests {
         for cli in ["claude", "codex", "pi", "cursor"] {
             assert!(crate::lead_chat_supported(cli), "{cli}");
         }
-        for cli in ["terminal", "kiro", ""] {
+        for cli in ["antigravity", "terminal", "kiro", ""] {
             assert!(!crate::lead_chat_supported(cli), "{cli}");
         }
         for cli in crate::control::CLI_IDS {
@@ -1044,7 +1044,12 @@ mod tests {
                 identity(cli, true).is_some(),
                 "{cli}"
             );
-            assert!(identity(cli, false).is_some(), "{cli}");
+            // Antigravity CLI runs tasks only, so it has no Lead id at all.
+            assert_eq!(
+                identity(cli, false).is_some(),
+                cli != "antigravity",
+                "{cli}"
+            );
         }
         assert_eq!(identity("claude", true), Some(Identity::Preallocated));
         assert_eq!(identity("codex", true), Some(Identity::Reported));

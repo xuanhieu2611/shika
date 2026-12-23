@@ -714,7 +714,7 @@ mod tests {
             assert!(!task.chat(cli), "{cli}");
         }
         // Terminal is never a Lead CLI, and a Kiro Lead would be a terminal.
-        for cli in ["terminal", "kiro"] {
+        for cli in ["antigravity", "terminal", "kiro"] {
             assert!(!lead.chat(cli), "{cli}");
         }
     }
