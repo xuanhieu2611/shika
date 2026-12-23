@@ -104,7 +104,7 @@ The app binary doubles as the client. When its first argument is a command word 
 
 Each task line ends with `path=`, the worker's worktree, which the Lead may read and must not edit.
 
-The prompt is passed to the worker CLI as its positional prompt. All four CLIs accept one (`claude [prompt]`, `codex [PROMPT]`, `agent [prompt...]`, `pi [messages...]`, checked from `--help` on 2026-10-09). Because nobody types it, Shika treats it as the first submission (see Positional prompts below): the card is named from its first line, the branch is renamed once through the existing first-prompt path, and the CLI's own title renames it later as usual.
+The prompt is passed to the worker CLI as its positional prompt. Claude Code, Codex, Cursor CLI and Pi accept one (`claude [prompt]`, `codex [PROMPT]`, `agent [prompt...]`, `pi [messages...]`, checked from `--help` on 2026-10-09); Antigravity CLI takes it as `--prompt-interactive <prompt>`. Antigravity CLI can be a worker but not a Lead: it has no chat adapter. Because nobody types it, Shika treats it as the first submission (see Positional prompts below): the card is named from its first line, the branch is renamed once through the existing first-prompt path, and the CLI's own title renames it later as usual.
 
 ### Scope and limits
 

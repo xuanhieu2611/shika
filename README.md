@@ -6,7 +6,7 @@
 
 **Run your coding agents side by side.**
 
-A native Mac app for Claude Code, Codex, Cursor CLI, and Pi.<br>
+A native Mac app for Claude Code, Codex, Cursor CLI, Pi, and Antigravity CLI.<br>
 Every task gets its own worktree, branch, and terminal. You only look when an agent needs you.
 
 [![Download for Mac](https://img.shields.io/badge/Download_for_Mac-Shika.dmg-4d6745?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/xuanhieu2611/shika/releases/latest/download/Shika.dmg)
@@ -38,7 +38,7 @@ A keyboard-first Mac app for running several coding agents at once, each in the 
 
 [Download Shika.dmg](https://github.com/xuanhieu2611/shika/releases/latest/download/Shika.dmg), open it, and drag Shika to Applications. It is signed and notarized, and updates itself (Shika > Check for updates...).
 
-You need an Apple silicon Mac with macOS 13 or later, and at least one supported CLI installed and signed in: Claude Code, Codex, Cursor CLI, or Pi.
+You need an Apple silicon Mac with macOS 13 or later, and at least one supported CLI installed and signed in: Claude Code, Codex, Cursor CLI, Pi, or Antigravity CLI.
 
 > [!WARNING]
 > Shika starts each CLI in its automatic approval mode, so agents run commands with your account's access. A worktree separates Git changes; it is not a sandbox for files, credentials, or the network. Use Shika in projects you trust. See [supported agents](docs/using-shika.md#supported-agents).

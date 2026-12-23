@@ -154,11 +154,17 @@ pub(crate) fn control_path(bin_dir: &Path, path: &str) -> String {
 /// Launch arguments: the preset's flags, then the prompt as the last,
 /// positional argument. Every supported CLI accepts one (`claude [prompt]`,
 /// `codex [PROMPT]`, `agent [prompt...]`, `pi [messages...]`, checked from
-/// `--help` on 2026-10-09). A prompt that is empty, starts with `-`, or holds
+/// `--help` on 2026-10-09), except `agy`, whose interactive prompt is the value
+/// of `flag` (`agents::prompt_flag`). A prompt that is empty, starts with `-`, or holds
 /// a NUL byte is refused, so it can never be read as a flag.
-pub(crate) fn launch_args(mut args: Vec<String>, prompt: Option<&str>) -> Result<Vec<String>> {
+pub(crate) fn launch_args(
+    mut args: Vec<String>,
+    flag: Option<&str>,
+    prompt: Option<&str>,
+) -> Result<Vec<String>> {
     if let Some(prompt) = prompt {
         check_prompt(prompt)?;
+        args.extend(flag.map(str::to_string));
         args.push(prompt.to_string());
     }
     Ok(args)
@@ -718,15 +724,24 @@ mod tests {
     #[test]
     fn the_prompt_is_the_last_positional_argument() {
         let preset = vec!["--yolo".to_string(), "--trust".to_string()];
-        assert_eq!(launch_args(preset.clone(), None).unwrap(), preset);
+        assert_eq!(launch_args(preset.clone(), None, None).unwrap(), preset);
+        // No prompt, no dangling flag.
         assert_eq!(
-            launch_args(preset.clone(), Some("fix the bug\nsecond line")).unwrap(),
+            launch_args(preset.clone(), Some("-i"), None).unwrap(),
+            preset
+        );
+        assert_eq!(
+            launch_args(preset.clone(), Some("-i"), Some("fix it")).unwrap(),
+            ["--yolo", "--trust", "-i", "fix it"]
+        );
+        assert_eq!(
+            launch_args(preset.clone(), None, Some("fix the bug\nsecond line")).unwrap(),
             ["--yolo", "--trust", "fix the bug\nsecond line"]
         );
         for bad in ["", "   \n", "-p fix", "--version", "a\0b"] {
             assert!(
                 matches!(
-                    launch_args(preset.clone(), Some(bad)),
+                    launch_args(preset.clone(), None, Some(bad)),
                     Err(Error::InvalidPrompt(_))
                 ),
                 "{bad:?}"

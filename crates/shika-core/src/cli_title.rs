@@ -20,6 +20,8 @@ use md5::{Digest, Md5};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde_json::Value;
 
+use crate::agents::ANTIGRAVITY;
+
 /// Where the CLIs keep their data. The home directory in the app, a scratch
 /// directory in tests.
 #[derive(Debug, Clone)]
@@ -73,7 +75,7 @@ impl CliHome {
 
     /// The session title the preset's CLI wrote for `worktree`, if any. With
     /// `since`, only a conversation begun at or after it counts: its file was
-    /// created then (Claude Code, Pi, Cursor), or its thread row says so
+    /// created then (Claude Code, Pi, Cursor, Antigravity), or its thread row says so
     /// (Codex, to the second). A conversation whose start cannot be read is
     /// skipped then.
     pub(crate) fn read(
@@ -89,6 +91,11 @@ impl CliHome {
                 "codex" => self.codex(&cwd, since),
                 "cursor" => self.cursor(&cwd, since),
                 "pi" => self.pi(&cwd, since),
+                ANTIGRAVITY => self
+                    .antigravity(&cwd, since)
+                    .into_iter()
+                    .map(|(_, title)| title)
+                    .find(|title| !title.trim().is_empty()),
                 _ => None,
             })?;
         let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -226,6 +233,111 @@ impl CliHome {
     }
 }
 
+/// Antigravity CLI keeps `conversation_summaries.db` and one
+/// `conversations/<id>.db` per conversation in `~/.gemini/antigravity-cli`.
+/// Checked against 1.6.3 on 2026-12-23.
+impl CliHome {
+    fn antigravity_root(&self) -> PathBuf {
+        self.home.join(".gemini").join("antigravity-cli")
+    }
+
+    fn antigravity_conversation(&self, id: &str) -> PathBuf {
+        self.antigravity_root()
+            .join("conversations")
+            .join(format!("{id}.db"))
+    }
+
+    /// The database is in WAL mode, and `agy` removes the WAL when its last
+    /// process exits. A read-only connection cannot open it then, so with no
+    /// WAL it is read as an immutable file.
+    fn antigravity_summaries(&self) -> Option<Connection> {
+        let db = self.antigravity_root().join("conversation_summaries.db");
+        if db.with_extension("db-wal").exists() {
+            return Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok();
+        }
+        let path = db
+            .to_str()?
+            .replace('%', "%25")
+            .replace('?', "%3f")
+            .replace('#', "%23");
+        Connection::open_with_flags(
+            format!("file:{path}?immutable=1"),
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+        )
+        .ok()
+    }
+
+    /// `(id, title)` of the author's own conversations in `cwd`, newest first.
+    /// `title` is empty until `agy` names the conversation; `preview` is the
+    /// raw prompt then, so it is not read. Subagents have a parent and are
+    /// skipped.
+    fn antigravity(&self, cwd: &Path, since: Option<SystemTime>) -> Vec<(String, String)> {
+        let read = || -> Option<Vec<(String, String)>> {
+            let conn = self.antigravity_summaries()?;
+            let mut rows = conn
+                .prepare(
+                    "SELECT conversation_id, title, workspace_uris
+                     FROM conversation_summaries
+                     WHERE parent_conversation_id = ''
+                     ORDER BY last_modified_time DESC
+                     LIMIT 200",
+                )
+                .ok()?;
+            let found = rows
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+                .ok()?
+                .filter_map(|row| row.ok())
+                .filter(|(_, _, uris): &(String, String, String)| workspace_is(uris, cwd))
+                .map(|(id, title, _)| (id, title))
+                .filter(|(id, _)| {
+                    crate::agents::valid_conversation_id(id)
+                        && begun_since(&self.antigravity_conversation(id), since)
+                })
+                .collect();
+            Some(found)
+        };
+        read().unwrap_or_default()
+    }
+
+    /// `agy --conversation` silently starts a new conversation for an id it
+    /// does not have, so both the summary row and the stored file must exist.
+    fn antigravity_has(&self, cwd: &Path, id: &str) -> bool {
+        self.antigravity_conversation(id).is_file()
+            && self.antigravity_summaries().is_some_and(|conn| {
+                conn.query_row(
+                    "SELECT workspace_uris FROM conversation_summaries WHERE conversation_id = ?1",
+                    [id],
+                    |row| row.get::<_, String>(0),
+                )
+                .is_ok_and(|uris| workspace_is(&uris, cwd))
+            })
+    }
+}
+
+/// Whether a JSON list of `file://` URIs names `cwd`.
+fn workspace_is(uris: &str, cwd: &Path) -> bool {
+    serde_json::from_str::<Vec<String>>(uris).is_ok_and(|uris| {
+        uris.iter()
+            .filter_map(|uri| percent_decoded(uri.strip_prefix("file://")?))
+            .any(|path| Path::new(&path) == cwd)
+    })
+}
+
+fn percent_decoded(text: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(text.len());
+    let mut bytes = text.bytes();
+    while let Some(byte) = bytes.next() {
+        if byte == b'%' {
+            let high = (bytes.next()? as char).to_digit(16)?;
+            let low = (bytes.next()? as char).to_digit(16)?;
+            out.push((high * 16 + low) as u8);
+        } else {
+            out.push(byte);
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
 impl CliHome {
     /// Discover an exact conversation only in this worktree and launch epoch.
     /// Reads directory metadata (and Cursor's small meta.json), not transcripts.
@@ -239,6 +351,12 @@ impl CliHome {
             let seconds = i64::try_from(since.duration_since(UNIX_EPOCH).ok()?.as_secs()).ok()?;
             let ms = seconds.checked_mul(1000)?;
             return self.codex_session_since(worktree, ms);
+        }
+        if cli == ANTIGRAVITY {
+            return cwd_forms(worktree)
+                .into_iter()
+                .find_map(|cwd| self.antigravity(&cwd, Some(since)).into_iter().next())
+                .map(|(id, _)| id);
         }
         cwd_forms(worktree).into_iter().find_map(|cwd| {
             let root = match cli {
@@ -299,6 +417,7 @@ impl CliHome {
                 .join(format!("{id}.jsonl"))
                 .is_file(),
             "pi" => self.pi_has(&cwd, id),
+            ANTIGRAVITY => self.antigravity_has(&cwd, id),
             "cursor" => {
                 let hash = Md5::digest(cwd.to_string_lossy().as_bytes());
                 let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();

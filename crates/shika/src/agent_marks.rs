@@ -19,6 +19,10 @@ const CURSOR: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
 /// MIT notice: assets/licenses/Pi-MIT.txt.
 const PI: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 18 18"><path fill="#000" fill-rule="evenodd" d="M0 0h12v4H0zM0 4h4v12H0zM8 4h4v4H8zM4 8h4v4H4zM12 8h4v8h-4z"/></svg>"##;
 
+/// Antigravity's arch, Lobe Icons `antigravity` (mono).
+/// MIT notice: assets/licenses/LobeIcons-MIT.txt.
+const ANTIGRAVITY: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" fill-rule="evenodd" d="M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z"/></svg>"##;
+
 /// The mark for a CLI preset id, or `None` for one without a mark, which
 /// keeps its name.
 pub(crate) fn for_preset(id: &str) -> Option<&'static [u8]> {
@@ -27,6 +31,7 @@ pub(crate) fn for_preset(id: &str) -> Option<&'static [u8]> {
         "codex" => Some(CODEX),
         "cursor" => Some(CURSOR),
         "pi" => Some(PI),
+        "antigravity" => Some(ANTIGRAVITY),
         _ => None,
     }
 }
@@ -37,7 +42,7 @@ mod tests {
 
     #[test]
     fn every_preset_has_a_mark() {
-        for id in ["claude", "codex", "cursor", "pi"] {
+        for id in ["claude", "codex", "cursor", "pi", "antigravity"] {
             let svg = std::str::from_utf8(for_preset(id).unwrap()).unwrap();
             assert!(svg.starts_with("<svg") && svg.ends_with("</svg>"), "{id}");
         }

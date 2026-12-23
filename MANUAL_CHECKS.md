@@ -2,6 +2,23 @@
 
 Use a built .app opened with open, an isolated --data-dir, disposable repositories, and local bare remotes. Inspect Shika's own foreground window before synthetic input.
 
+## Antigravity CLI, 2026-12-23
+
+Checked without the GUI, with the installed and signed-in Antigravity CLI 1.6.3 in disposable repositories. Real pty probes covered the trust dialog, session-only trust, OSC 7501 reports, an Escape interrupt, resume, an unknown conversation id, and hangup (it exits in about 0.6 seconds). A temporary test, not kept, joined Shika's core, terminal and activity code:
+
+- [x] A prompt at launch: no trust dialog, no permission prompt, the file was written, Working to Ready with one notification, and no Asking during sign-in.
+- [x] The branch and title came from `agy`'s own session title.
+- [x] After a quit checkpoint, Reopen found the exact conversation and `agy` showed it.
+- [x] `~/.gemini/antigravity-cli/settings.json` was unchanged by these launches.
+
+Unit tests cover the arguments, the title and conversation reader with and without a WAL, status reports across chunk boundaries, and the sign-in rule. Not yet run natively in a built app:
+
+- [ ] New (`5`), checkout mode, and Switch agent to and from Antigravity CLI; the arch mark on the card in light, dark and glass.
+- [ ] New Lead does not list it, and `shika new --cli antigravity` from a Lead starts a worker that reports.
+- [ ] A question or plan review inside a turn shows Asking with one notification.
+- [ ] Signed out: the card shows the sign-in screen and does not stay Working.
+- [ ] Close and Quit leave no `agy` process.
+
 ## Prompt field in the New picker, 2026-11-19
 
 Checked in a debug bundle opened with `open -n` and an isolated `--data-dir`, on a disposable repository with no setup config, using synthetic keys after confirming Shika was frontmost:

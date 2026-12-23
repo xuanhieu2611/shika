@@ -6,7 +6,7 @@ use super::{CLI_IDS, DEFAULT_WAIT_SECS, MAX_KEYS, MAX_READ_LINES, Result};
 use crate::publish::MAX_PR_BODY_CHARS;
 
 /// Usage text for argument errors.
-pub const USAGE: &str = "usage: shika [--json] <command>\n  help\n  tasks\n  new --cli <claude|codex|cursor|pi> [--base <branch>] <prompt...>\n  status <task>\n  wait [<task>...] [--timeout <seconds>]\n  read <task> [--lines <n>]\n  diff <task> [--stat]\n  send <task> [--no-enter] <text...>\n  key <task> <key>...   (enter escape up down left right tab space backspace a-z 0-9)\n  pr <task> [--title <text>] [--body <text>]\n  close <task>
+pub const USAGE: &str = "usage: shika [--json] <command>\n  help\n  tasks\n  new --cli <claude|codex|cursor|pi|antigravity> [--base <branch>] <prompt...>\n  status <task>\n  wait [<task>...] [--timeout <seconds>]\n  read <task> [--lines <n>]\n  diff <task> [--stat]\n  send <task> [--no-enter] <text...>\n  key <task> <key>...   (enter escape up down left right tab space backspace a-z 0-9)\n  pr <task> [--title <text>] [--body <text>]\n  close <task>
   memory
   remember <text...>
   forget <n>

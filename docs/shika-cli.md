@@ -91,7 +91,7 @@ $ shika status 18f3a9c2b7e0aa12
 
 Exactly one id. Refuses `No task <id> in this project.` for an unknown id, an id from another project, and the Lead's own id. JSON: `{"type":"status","task":{...}}`.
 
-### `shika new --cli <claude|codex|cursor|pi> [--base <branch>] <prompt...>`
+### `shika new --cli <claude|codex|cursor|pi|antigravity> [--base <branch>] <prompt...>`
 
 Starts a worker card, exactly as the author's New does: a fresh `shika-draft-<id>` worktree from the project's base (or `--base`), the preset's launch flags, the prompt as the CLI's positional argument, preparation if configured and approved, branch naming from the prompt and then the CLI's title. See [tasks-and-worktrees.md](tasks-and-worktrees.md).
 
@@ -395,7 +395,7 @@ Usage block (`USAGE`):
 usage: shika [--json] <command>
   help
   tasks
-  new --cli <claude|codex|cursor|pi> [--base <branch>] <prompt...>
+  new --cli <claude|codex|cursor|pi|antigravity> [--base <branch>] <prompt...>
   status <task>
   wait [<task>...] [--timeout <seconds>]
   read <task> [--lines <n>]

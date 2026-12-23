@@ -47,7 +47,7 @@ pub const MAX_KEYS: usize = 32;
 pub const MAX_REPORT_BYTES: usize = 4096;
 
 /// The CLI ids `shika new --cli` accepts, the same as the preset ids.
-pub const CLI_IDS: [&str; 4] = ["claude", "codex", "cursor", "pi"];
+pub const CLI_IDS: [&str; 5] = ["claude", "codex", "cursor", "pi", "antigravity"];
 
 /// Why a control call failed. The client prints it and exits with status 2.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

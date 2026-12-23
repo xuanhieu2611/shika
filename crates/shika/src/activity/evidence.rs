@@ -107,6 +107,7 @@ fn transcript_signature(preset: &str, lines: &[String]) -> String {
             // `→` is the composer, including a draft of "Yes". Decision rows use
             // the same glyph; the last matching row is still the input boundary.
             "cursor" => s.starts_with('>') || s.starts_with('❯') || s.starts_with('→'),
+            "antigravity" => s.starts_with('>'),
             _ => false,
         };
         // An unfinished response fence must not swallow the real editor. Its

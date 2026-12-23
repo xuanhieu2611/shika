@@ -10,6 +10,7 @@ pub mod catalog;
 mod engine;
 pub mod input;
 mod io;
+mod status;
 mod terminal;
 mod theme;
 mod types;
@@ -17,6 +18,7 @@ mod view;
 
 pub use catalog::{Theme, ThemeUi};
 pub use io::PtyWriter;
+pub use status::{ProgramState, ProgramStatus};
 pub use terminal::{LiveScreen, Notices, PtyHost, Terminal, TerminalOptions};
 pub use theme::Palette;
 pub use types::*;

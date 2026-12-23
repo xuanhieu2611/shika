@@ -1149,7 +1149,7 @@ impl Core {
 
     /// Opens an agent PTY for `preset` in `worktree`: `args` (the preset's
     /// launch flags, see `agents::launch_flags` and `agents::lead_flags`), Pi's
-    /// activity extension, then `prompt` as the last positional argument. `control` gives a Lead or a Lead-started worker its
+    /// activity extension, then `prompt` as the last argument. `control` gives a Lead or a Lead-started worker its
     /// `SHIKA_SOCKET`, `SHIKA_TOKEN`, and the `shika` command on `PATH`.
     /// `track_usage` registers `worktree` as a token usage source; it is
     /// false only for a checkout session. On failure the bridge is removed
@@ -1205,16 +1205,21 @@ impl Core {
             size,
             env: control_vars,
         };
+        request.env.extend(agents::launch_env(&preset.id));
         if let Some(activity) = &activity {
             activity.wire(&mut request);
         }
         // After the extension flags, so the prompt is the last argument.
-        let opened =
-            session::launch_args(std::mem::take(&mut request.args), prompt).and_then(|args| {
-                request.args = args;
-                self.ptys
-                    .open(request, activity::activity_sink(activity.clone(), sink))
-            });
+        let opened = session::launch_args(
+            std::mem::take(&mut request.args),
+            agents::prompt_flag(&preset.id),
+            prompt,
+        )
+        .and_then(|args| {
+            request.args = args;
+            self.ptys
+                .open(request, activity::activity_sink(activity.clone(), sink))
+        });
         match opened {
             Ok(pty) => {
                 if let (Some(limits), Some(launch)) = (self.limits.get(), limits_launch) {

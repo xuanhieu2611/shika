@@ -648,6 +648,113 @@ fn a_resolved_worktree_path_finds_the_codex_thread_too_and_an_old_database_still
     assert_eq!(home.codex_session_since(&link, 0).as_deref(), Some("t"));
 }
 
+/// `(id, title, workspace uri, parent, modified)` rows, each with its stored
+/// conversation file, as Antigravity CLI 1.6.3 keeps them.
+fn antigravity_db(home: &Path, rows: &[(&str, &str, &str, &str, &str)]) -> Connection {
+    let root = home.join(".gemini/antigravity-cli");
+    fs::create_dir_all(root.join("conversations")).unwrap();
+    let conn = Connection::open(root.join("conversation_summaries.db")).unwrap();
+    conn.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, title text, preview text, last_modified_time datetime, workspace_uris text, parent_conversation_id text);",
+    )
+    .unwrap();
+    for (id, title, uri, parent, modified) in rows {
+        conn.execute(
+            "INSERT INTO conversation_summaries VALUES (?1, ?2, 'raw prompt', ?3, ?4, ?5)",
+            (id, title, modified, format!("[\"{uri}\"]"), parent),
+        )
+        .unwrap();
+        fs::write(root.join(format!("conversations/{id}.db")), "").unwrap();
+    }
+    conn
+}
+
+#[test]
+fn antigravity_title_and_conversation_are_read_while_it_runs_and_after_it_exits() {
+    let scratch = Scratch::new();
+    let home = CliHome::at(scratch.0.clone());
+    let cwd = Path::new(WORKTREE);
+    let here = format!("file://{WORKTREE}");
+    let conn = antigravity_db(
+        &scratch.0,
+        &[
+            ("old", "Older title", &here, "", "2026-12-23 10:00:00"),
+            ("new", "Fix  login\nflow", &here, "", "2026-12-23 11:00:00"),
+            ("untitled", "", &here, "", "2026-12-23 12:00:00"),
+            ("helper", "Subagent", &here, "new", "2026-12-23 13:00:00"),
+            (
+                "other",
+                "Other",
+                "file:///Users/x/other",
+                "",
+                "2026-12-23 14:00:00",
+            ),
+            (
+                "space",
+                "Spaced",
+                "file:///a%20b/%C3%A9",
+                "",
+                "2026-12-23 15:00:00",
+            ),
+        ],
+    );
+    let check = || {
+        let read = |cwd: &str| home.read("antigravity", Path::new(cwd), None);
+        assert_eq!(read(WORKTREE).as_deref(), Some("Fix login flow"));
+        assert_eq!(read("/a b/é").as_deref(), Some("Spaced"));
+        assert_eq!(read("/nowhere"), None);
+        assert_eq!(
+            home.task_conversation("antigravity", cwd, UNIX_EPOCH)
+                .as_deref(),
+            Some("untitled")
+        );
+        assert!(home.task_session_exists("antigravity", "old", cwd));
+        assert!(!home.task_session_exists("antigravity", "other", cwd));
+        assert!(!home.task_session_exists("antigravity", "missing", cwd));
+    };
+    let wal = scratch
+        .0
+        .join(".gemini/antigravity-cli/conversation_summaries.db-wal");
+    assert!(wal.exists());
+    check();
+    // The last connection to close removes the WAL, as `agy` does on exit.
+    drop(conn);
+    assert!(!wal.exists());
+    check();
+    assert!(!wal.exists());
+
+    let since = instant_after_this();
+    assert_eq!(home.read("antigravity", cwd, Some(since)), None);
+    assert_eq!(home.task_conversation("antigravity", cwd, since), None);
+    // `agy` would silently start over without the stored conversation.
+    fs::remove_file(home.antigravity_conversation("old")).unwrap();
+    assert!(!home.task_session_exists("antigravity", "old", cwd));
+}
+
+#[test]
+fn an_unexpected_antigravity_database_is_no_title() {
+    let scratch = Scratch::new();
+    let home = CliHome::at(scratch.0.clone());
+    let cwd = Path::new(WORKTREE);
+    assert_eq!(home.read("antigravity", cwd, None), None);
+    let root = scratch.0.join(".gemini/antigravity-cli");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("conversation_summaries.db"), "not a database").unwrap();
+    assert_eq!(home.read("antigravity", cwd, None), None);
+    assert!(!home.task_session_exists("antigravity", "id", cwd));
+    for (uris, found) in [
+        (r#"["file:///a"]"#, true),
+        (r#"["file:///b","file:///a"]"#, true),
+        (r#"["file:///a/b"]"#, false),
+        (r#"["file:///a%2"]"#, false),
+        (r#"["/a"]"#, false),
+        ("", false),
+    ] {
+        assert_eq!(workspace_is(uris, Path::new("/a")), found, "{uris}");
+    }
+}
+
 fn filetime(path: &Path, secs: u64) {
     let file = fs::File::options().write(true).open(path).unwrap();
     file.set_modified(UNIX_EPOCH + std::time::Duration::from_secs(secs))
